@@ -33,35 +33,36 @@ class TestAddExpense:
 class TestDeleteExpense:
     def test_delete_existing(self, db):
         exp = db.add_expense(1, "coffee", Decimal("4.50"), "EUR")
-        assert db.delete_expense(exp.id, user_id=1) is True
+        assert db.delete_expense(exp.id) is True
 
     def test_delete_nonexistent(self, db):
-        assert db.delete_expense(999, user_id=1) is False
+        assert db.delete_expense(999) is False
 
-    def test_delete_wrong_user(self, db):
+    def test_any_user_can_delete(self, db):
         exp = db.add_expense(1, "coffee", Decimal("4.50"), "EUR")
-        assert db.delete_expense(exp.id, user_id=2) is False
+        assert db.delete_expense(exp.id) is True
 
 
 class TestQueries:
-    def test_get_today(self, db):
+    def test_get_today_shared(self, db):
         db.add_expense(1, "a", Decimal("1"), "EUR")
         db.add_expense(1, "b", Decimal("2"), "EUR")
         db.add_expense(2, "c", Decimal("3"), "EUR")
-        assert len(db.get_today(1)) == 2
+        assert len(db.get_today()) == 3
 
     def test_get_month(self, db):
         db.add_expense(1, "a", Decimal("1"), "EUR")
-        assert len(db.get_month(1)) == 1
+        db.add_expense(2, "b", Decimal("2"), "EUR")
+        assert len(db.get_month()) == 2
 
     def test_get_last(self, db):
         for i in range(15):
             db.add_expense(1, f"item{i}", Decimal("1"), "EUR")
-        assert len(db.get_last(1, 5)) == 5
-        assert len(db.get_last(1)) == 10
+        assert len(db.get_last(5)) == 5
+        assert len(db.get_last()) == 10
 
     def test_get_last_order(self, db):
         db.add_expense(1, "first", Decimal("1"), "EUR")
-        db.add_expense(1, "second", Decimal("2"), "EUR")
-        results = db.get_last(1, 2)
+        db.add_expense(2, "second", Decimal("2"), "EUR")
+        results = db.get_last(2)
         assert results[0].label == "second"

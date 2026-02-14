@@ -67,8 +67,7 @@ def register(
 
     @auth
     async def today_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        user_id = update.effective_user.id
-        expenses = db.get_today(user_id)
+        expenses = db.get_today()
         if not expenses:
             await update.message.reply_text("No spending recorded today.")
             return
@@ -79,8 +78,7 @@ def register(
 
     @auth
     async def month_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        user_id = update.effective_user.id
-        expenses = db.get_month(user_id)
+        expenses = db.get_month()
         if not expenses:
             await update.message.reply_text("No spending recorded this month.")
             return
@@ -97,14 +95,13 @@ def register(
 
     @auth
     async def last_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        user_id = update.effective_user.id
         n = 10
         if context.args:
             try:
                 n = max(1, min(int(context.args[0]), 100))
             except (ValueError, IndexError):
                 pass
-        expenses = db.get_last(user_id, n)
+        expenses = db.get_last(n)
         if not expenses:
             await update.message.reply_text("No entries found.")
             return
@@ -113,7 +110,6 @@ def register(
 
     @auth
     async def delete_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        user_id = update.effective_user.id
         if not context.args:
             await update.message.reply_text("Usage: /delete <id>")
             return
@@ -122,15 +118,14 @@ def register(
         except ValueError:
             await update.message.reply_text("Usage: /delete <id>")
             return
-        if db.delete_expense(expense_id, user_id):
+        if db.delete_expense(expense_id):
             await update.message.reply_text(f"Deleted entry `{expense_id}`.", parse_mode="Markdown")
         else:
             await update.message.reply_text("Entry not found or already deleted.")
 
     @auth
     async def export_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        user_id = update.effective_user.id
-        expenses = db.get_month(user_id)
+        expenses = db.get_month()
         if not expenses:
             await update.message.reply_text("No spending recorded this month.")
             return

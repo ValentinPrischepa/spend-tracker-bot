@@ -26,8 +26,12 @@ CREATE TABLE IF NOT EXISTS expenses (
     currency   TEXT    NOT NULL DEFAULT 'EUR',
     created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
-CREATE INDEX IF NOT EXISTS ix_expenses_user_date
-    ON expenses (user_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_expenses_date
+    ON expenses (created_at);
+"""
+
+_MIGRATE_INDEX = """\
+DROP INDEX IF EXISTS ix_expenses_user_date;
 """
 
 
@@ -50,6 +54,7 @@ class Database:
         self._conn.execute("PRAGMA journal_mode=DELETE")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._conn.executescript(_SCHEMA)
+        self._conn.executescript(_MIGRATE_INDEX)
         self._on_write = on_write
 
     def _notify(self) -> None:
@@ -69,10 +74,10 @@ class Database:
         self._notify()
         return _row_to_expense(row)
 
-    def delete_expense(self, expense_id: int, user_id: int) -> bool:
+    def delete_expense(self, expense_id: int) -> bool:
         cur = self._conn.execute(
-            "DELETE FROM expenses WHERE id = ? AND user_id = ?",
-            (expense_id, user_id),
+            "DELETE FROM expenses WHERE id = ?",
+            (expense_id,),
         )
         self._conn.commit()
         deleted = cur.rowcount > 0
@@ -80,30 +85,28 @@ class Database:
             self._notify()
         return deleted
 
-    def get_today(self, user_id: int) -> list[Expense]:
+    def get_today(self) -> list[Expense]:
         rows = self._conn.execute(
             "SELECT * FROM expenses "
-            "WHERE user_id = ? AND date(created_at) = date('now') "
+            "WHERE date(created_at) = date('now') "
             "ORDER BY created_at",
-            (user_id,),
         ).fetchall()
         return [_row_to_expense(r) for r in rows]
 
-    def get_month(self, user_id: int, *, limit: int = 10_000) -> list[Expense]:
+    def get_month(self, *, limit: int = 10_000) -> list[Expense]:
         rows = self._conn.execute(
             "SELECT * FROM expenses "
-            "WHERE user_id = ? "
-            "AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now') "
+            "WHERE strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now') "
             "ORDER BY created_at LIMIT ?",
-            (user_id, limit),
+            (limit,),
         ).fetchall()
         return [_row_to_expense(r) for r in rows]
 
-    def get_last(self, user_id: int, n: int = 10) -> list[Expense]:
+    def get_last(self, n: int = 10) -> list[Expense]:
         rows = self._conn.execute(
             "SELECT * FROM expenses "
-            "WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
-            (user_id, n),
+            "ORDER BY created_at DESC LIMIT ?",
+            (n,),
         ).fetchall()
         return [_row_to_expense(r) for r in rows]
 
